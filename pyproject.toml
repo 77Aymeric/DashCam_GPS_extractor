@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dashcam-gps-extractor"
+version = "0.1.0"
+description = "Extract GPS data from dashcam videos and approximate longitudinal G-forces (acceleration/braking)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "DashCam GPS Extractor contributors"}]
+keywords = ["dashcam", "gps", "g-force", "acceleration", "viofo", "novatek"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
+
+dependencies = [
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "matplotlib>=3.7",
+    "typer[all]>=0.9",
+    "rich>=13.0",
+    "gpxpy>=1.6",
+    "plotly>=5.15",
+    "fastapi>=0.100",
+    "uvicorn>=0.23",
+    "python-multipart>=0.0.6",
+    "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+scipy = ["scipy>=1.11"]
+dev = ["pytest>=7.0", "scipy>=1.11"]
+
+[project.scripts]
+gpsgforce = "gpsgforce.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["gpsgforce*"]

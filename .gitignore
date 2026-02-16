@@ -1,0 +1,51 @@
+# ── Analysis output (contains personal GPS data) ──
+gforce_results/
+demo_out/
+out/
+*.html
+!gpsgforce/web/templates/*.html
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+*.whl
+*.pyz
+*.pyzw
+
+# ── Virtual environment ──
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# ── IDE / Editor ──
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+Desktop.ini
+._*
+
+# ── Testing & CI ──
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# ── Misc ──
+*.log
+*.bak

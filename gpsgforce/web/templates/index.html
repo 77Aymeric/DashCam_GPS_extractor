@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPS G-Force Analyzer</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --border: #2a2d37;
+            --text: #e4e4e7;
+            --muted: #9ca3af;
+            --accent: #3b82f6;
+            --green: #22c55e;
+            --red: #ef4444;
+            --orange: #f59e0b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        .container { max-width: 900px; margin: 0 auto; padding: 2rem 1rem; }
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+        .subtitle { color: var(--muted); margin-bottom: 2rem; font-size: 0.9rem; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-bottom: 0.25rem;
+            margin-top: 0.75rem;
+        }
+        label:first-of-type { margin-top: 0; }
+        input, select {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 0.9rem;
+        }
+        input[type="file"] {
+            padding: 0.75rem;
+            cursor: pointer;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+        .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; }
+        button[type="submit"] {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--accent);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1rem;
+            transition: opacity 0.15s;
+        }
+        button[type="submit"]:hover { opacity: 0.9; }
+        button[type="submit"]:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Results */
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+        .stat {
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+        }
+        .stat .value { font-size: 1.5rem; font-weight: 700; }
+        .stat .label { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+        .stat.brake .value { color: var(--red); }
+        .stat.accel .value { color: var(--green); }
+        .stat.warn .value { color: var(--orange); }
+
+        .events-table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.85rem; }
+        .events-table th {
+            text-align: left;
+            padding: 0.5rem;
+            border-bottom: 1px solid var(--border);
+            color: var(--muted);
+            font-weight: 500;
+        }
+        .events-table td { padding: 0.5rem; border-bottom: 1px solid var(--border); }
+        .badge {
+            display: inline-block;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge.brake { background: rgba(239,68,68,0.2); color: var(--red); }
+        .badge.accel { background: rgba(34,197,94,0.2); color: var(--green); }
+
+        .downloads { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+        .downloads a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--accent);
+            text-decoration: none;
+            font-size: 0.85rem;
+            transition: border-color 0.15s;
+        }
+        .downloads a:hover { border-color: var(--accent); }
+        .iframe-wrap {
+            margin-top: 1rem;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        .iframe-wrap iframe {
+            width: 100%;
+            height: 500px;
+            border: none;
+            background: white;
+        }
+        .spinner {
+            display: none;
+            width: 1.25rem; height: 1.25rem;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-right: 0.5rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .footer {
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.75rem;
+            margin-top: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏎️ GPS G-Force Analyzer</h1>
+        <p class="subtitle">Approximation des G-forces longitudinales à partir des données GPS de dashcam</p>
+
+        <!-- Upload form -->
+        <form method="post" action="/analyze" enctype="multipart/form-data" id="analyzeForm">
+            <div class="card">
+                <h2>📁 Fichiers d'entrée</h2>
+                <label for="files">Fichiers MP4, GPX ou CSV (multi-sélection possible)</label>
+                <input type="file" name="files" id="files" multiple accept=".mp4,.mov,.gpx,.csv" required>
+            </div>
+
+            <div class="card">
+                <h2>⚙️ Paramètres</h2>
+                <div class="grid3">
+                    <div>
+                        <label for="resample_hz">Fréquence (Hz)</label>
+                        <input type="number" name="resample_hz" id="resample_hz" value="1" step="0.1" min="0.1">
+                    </div>
+                    <div>
+                        <label for="smooth">Lissage</label>
+                        <select name="smooth" id="smooth">
+                            <option value="median" selected>Médian</option>
+                            <option value="sgolay">Savitzky-Golay</option>
+                            <option value="ema">Moyenne mobile exp.</option>
+                            <option value="none">Aucun</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="window">Fenêtre</label>
+                        <input type="number" name="window" id="window" value="5" min="1" max="51">
+                    </div>
+                </div>
+                <div class="grid3">
+                    <div>
+                        <label for="event_threshold_g">Seuil g</label>
+                        <input type="number" name="event_threshold_g" id="event_threshold_g" value="0.25" step="0.05" min="0.05">
+                    </div>
+                    <div>
+                        <label for="min_event_seconds">Durée min (s)</label>
+                        <input type="number" name="min_event_seconds" id="min_event_seconds" value="2" step="0.5" min="0.5">
+                    </div>
+                    <div>
+                        <label for="max_speed_jump_mps">Saut max (m/s)</label>
+                        <input type="number" name="max_speed_jump_mps" id="max_speed_jump_mps" value="25" step="1" min="1">
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" id="submitBtn">
+                <span class="spinner" id="spinner"></span>
+                Analyser
+            </button>
+        </form>
+
+        {% if results %}
+        <!-- Results -->
+        <div class="card" style="margin-top: 2rem;">
+            <h2>📊 Résultats</h2>
+            <div class="stat-grid">
+                <div class="stat">
+                    <div class="value">{{ results.points }}</div>
+                    <div class="label">Points GPS</div>
+                </div>
+                <div class="stat">
+                    <div class="value">{{ "%.1f"|format(results.duration_s / 60) }} min</div>
+                    <div class="label">Durée</div>
+                </div>
+                <div class="stat brake">
+                    <div class="value">{{ results.max_braking_g }} g</div>
+                    <div class="label">Max freinage</div>
+                </div>
+                <div class="stat accel">
+                    <div class="value">{{ results.max_accel_g }} g</div>
+                    <div class="label">Max accélération</div>
+                </div>
+                <div class="stat warn">
+                    <div class="value">{{ results.p95_abs_g }} g</div>
+                    <div class="label">95e percentile |g|</div>
+                </div>
+                <div class="stat">
+                    <div class="value">{{ results.braking_events + results.accel_events }}</div>
+                    <div class="label">Événements</div>
+                </div>
+            </div>
+        </div>
+
+        {% if results.top_events %}
+        <div class="card">
+            <h2>🔝 Top événements</h2>
+            <table class="events-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Heure</th>
+                        <th>Durée</th>
+                        <th>Peak g</th>
+                        <th>Vitesse</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for ev in results.top_events %}
+                    <tr>
+                        <td>
+                            {% if ev.event_type == 'braking' %}
+                                <span class="badge brake">Freinage</span>
+                            {% else %}
+                                <span class="badge accel">Accélération</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ ev.start_time[11:19] }}</td>
+                        <td>{{ "%.1f"|format(ev.duration_s) }} s</td>
+                        <td>{{ "%.3f"|format(ev.peak_g) }}</td>
+                        <td>{{ "%.0f"|format(ev.speed_start_kmh) }} → {{ "%.0f"|format(ev.speed_end_kmh) }} km/h</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h2>📈 Graphique interactif</h2>
+            <div class="iframe-wrap">
+                <iframe src="{{ results.files.plot }}"></iframe>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>💾 Téléchargements</h2>
+            <div class="downloads">
+                <a href="{{ results.files.csv }}" download>📄 Données CSV</a>
+                <a href="{{ results.files.json }}" download>📋 Événements JSON</a>
+                <a href="{{ results.files.plot }}" target="_blank">📈 Graphique HTML</a>
+            </div>
+        </div>
+        {% endif %}
+
+        <p class="footer">
+            GPS G-Force Analyzer v0.1 — Approximation basée sur dv/dt (GPS 1 Hz) — Pas un instrument de mesure certifié
+        </p>
+    </div>
+
+    <script>
+        document.getElementById('analyzeForm').addEventListener('submit', function() {
+            const btn = document.getElementById('submitBtn');
+            const spinner = document.getElementById('spinner');
+            btn.disabled = true;
+            btn.textContent = ' Analyse en cours…';
+            spinner.style.display = 'inline-block';
+            btn.prepend(spinner);
+        });
+    </script>
+</body>
+</html>
