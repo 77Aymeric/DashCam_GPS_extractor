@@ -14,6 +14,7 @@ from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeEl
 
 from gpsgforce.accel import compute_acceleration
 from gpsgforce.events import detect_events
+from gpsgforce.gps_map import generate_map_html
 from gpsgforce.io_mp4 import extract_gps_from_mp4
 from gpsgforce.plots import save_plotly_chart
 from gpsgforce.preprocess import preprocess
@@ -55,6 +56,7 @@ def batch_process(
     clips_dir.mkdir(exist_ok=True)
 
     manifest: list[dict] = []
+    gps_traces: list[dict] = []
     errors: list[dict] = []
 
     with Progress(
@@ -99,6 +101,28 @@ def batch_process(
                 # Save outputs (only interactive HTML + events JSON — no PNG to save space)
                 html_path = save_plotly_chart(df, events, clip_dir / "gforce_interactive.html")
                 json_path = export_events_json(events, clip_dir / "events.json")
+
+                # Save GPS trace for map
+                trace_df = df[(df["lat"].abs() > 0.1) & (df["lon"].abs() > 0.1)] if "lat" in df.columns else df
+                if not trace_df.empty and "lat" in trace_df.columns:
+                    speed_col = "speed_kmh" if "speed_kmh" in trace_df.columns else None
+                    trace_data = {
+                        "filename": mp4_path.name,
+                        "stem": stem,
+                        "date": trace_df["timestamp"].iloc[0].strftime("%Y-%m-%d"),
+                        "start_time": trace_df["timestamp"].iloc[0].isoformat(),
+                        "end_time": trace_df["timestamp"].iloc[-1].isoformat(),
+                        "duration_s": round((trace_df["timestamp"].iloc[-1] - trace_df["timestamp"].iloc[0]).total_seconds(), 1),
+                        "points": len(trace_df),
+                        "max_speed_kmh": round(float(np.nanmax(trace_df[speed_col].values)), 1) if speed_col else 0.0,
+                        "avg_speed_kmh": round(float(np.nanmean(trace_df[speed_col].values)), 1) if speed_col else 0.0,
+                        "lats": trace_df["lat"].tolist(),
+                        "lons": trace_df["lon"].tolist(),
+                        "speeds": [round(s, 1) for s in (trace_df[speed_col].values.tolist() if speed_col else [0.0] * len(trace_df))],
+                    }
+                    gps_trace_path = clip_dir / "gps_trace.json"
+                    gps_trace_path.write_text(json.dumps(trace_data, ensure_ascii=False), encoding="utf-8")
+                    gps_traces.append(trace_data)
 
                 # Compute stats
                 g_col = "accel_robust_g" if "accel_robust_g" in df.columns else "accel_g"
@@ -146,6 +170,15 @@ def batch_process(
         "error_details": errors,
     }
     manifest_path.write_text(json.dumps(manifest_data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Generate GPS map
+    if gps_traces:
+        map_path = generate_map_html(
+            gps_traces,
+            out_path=output_folder / "gps_map.html",
+            title="GPS Traces — Tous les trajets",
+        )
+        console.print(f"[blue]Carte GPS → {map_path}[/blue]")
 
     console.print(f"\n[green]✓ {len(manifest)}/{len(mp4s)} clips traités[/green]")
     if errors:

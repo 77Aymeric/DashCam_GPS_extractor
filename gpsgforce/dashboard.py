@@ -9,6 +9,8 @@ from fastapi import FastAPI, Request, Query
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from gpsgforce.gps_map import generate_map_html, traces_from_manifest
+
 dashboard = FastAPI(title="GPS G-Force Dashboard")
 
 # Will be set at startup
@@ -133,6 +135,69 @@ async def api_clips(
     key_fn = sort_keys.get(sort, sort_keys["date"])
     clips.sort(key=key_fn, reverse=(order == "desc"))
     return {"clips": clips, "count": len(clips)}
+
+
+@dashboard.get("/map", response_class=HTMLResponse)
+async def gps_map_page():
+    """Serve the interactive GPS map page."""
+    # Try serving pre-generated map
+    map_file = _DATA_DIR / "gps_map.html"
+    if map_file.is_file():
+        return HTMLResponse(content=map_file.read_text(encoding="utf-8"))
+
+    # Generate on-the-fly from manifest
+    manifest_path = _DATA_DIR / "manifest.json"
+    if not manifest_path.is_file():
+        return HTMLResponse("<h1>Aucune donnée GPS</h1>", status_code=404)
+
+    traces = traces_from_manifest(manifest_path)
+    if not traces:
+        return HTMLResponse("<h1>Aucune trace GPS trouvée</h1><p>Relancez le batch pour générer les traces.</p>", status_code=404)
+
+    map_path = generate_map_html(traces, out_path=map_file)
+    return HTMLResponse(content=map_path.read_text(encoding="utf-8"))
+
+
+@dashboard.get("/api/gps-traces")
+async def api_gps_traces(
+    date: str = Query("", description="Filter by date YYYY-MM-DD"),
+):
+    """JSON API for GPS traces."""
+    manifest_path = _DATA_DIR / "manifest.json"
+    if not manifest_path.is_file():
+        return {"traces": [], "count": 0}
+
+    traces = traces_from_manifest(manifest_path)
+    if date:
+        traces = [t for t in traces if t.get("date") == date]
+
+    # Strip heavy coordinate data for listing
+    light = []
+    for t in traces:
+        light.append({
+            "filename": t.get("filename", ""),
+            "stem": t.get("stem", ""),
+            "date": t.get("date", ""),
+            "start_time": t.get("start_time", ""),
+            "end_time": t.get("end_time", ""),
+            "duration_s": t.get("duration_s", 0),
+            "max_speed_kmh": t.get("max_speed_kmh", 0),
+            "avg_speed_kmh": t.get("avg_speed_kmh", 0),
+            "points": t.get("points", 0),
+        })
+    return {"traces": light, "count": len(light)}
+
+
+@dashboard.get("/map/regenerate")
+async def regenerate_map():
+    """Force regeneration of the GPS map."""
+    manifest_path = _DATA_DIR / "manifest.json"
+    if not manifest_path.is_file():
+        return JSONResponse({"error": "Pas de manifest"}, status_code=404)
+
+    traces = traces_from_manifest(manifest_path)
+    map_path = generate_map_html(traces, out_path=_DATA_DIR / "gps_map.html")
+    return JSONResponse({"status": "ok", "path": str(map_path), "traces": len(traces)})
 
 
 def _render_dashboard(
@@ -356,6 +421,28 @@ def _render_dashboard(
         color: var(--text);
         border: 1px solid var(--border);
     }}
+    .nav-bar {{
+        display: flex;
+        gap: 0.5rem;
+        padding: 0.6rem 2rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+    }}
+    .nav-bar a {{
+        padding: 0.5rem 1.2rem;
+        border-radius: 6px;
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.9rem;
+        font-weight: 500;
+        transition: background 0.15s;
+    }}
+    .nav-bar a:hover {{ background: var(--surface2); }}
+    .nav-bar a.active {{
+        background: var(--accent);
+        color: #000;
+        font-weight: 600;
+    }}
     .results-header {{
         padding: 1rem 2rem;
         color: var(--text-dim);
@@ -482,6 +569,11 @@ def _render_dashboard(
     <div class="header">
         <h1>🏎️ GPS G-Force Dashboard</h1>
         <p>Analyse de {processed} clips dashcam — {total_files} fichiers scannés</p>
+    </div>
+
+    <div class="nav-bar">
+        <a href="/" class="active">📊 Dashboard</a>
+        <a href="/map">🗺️ Carte GPS</a>
     </div>
 
     <div class="global-stats">

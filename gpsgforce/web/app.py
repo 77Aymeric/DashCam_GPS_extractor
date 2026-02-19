@@ -117,6 +117,30 @@ async def analyze(
     json_path = export_events_json(events, session_dir / "events.json")
     html_path = save_plotly_chart(df, events, session_dir / "gforce_interactive.html")
 
+    # Generate GPS trace map if we have coordinates
+    gps_map_path = None
+    if "lat" in df.columns and "lon" in df.columns:
+        from gpsgforce.gps_map import generate_map_html
+
+        trace_df = df[(df["lat"].abs() > 0.1) & (df["lon"].abs() > 0.1)]
+        if len(trace_df) >= 2:
+            speed_col = "speed_kmh" if "speed_kmh" in trace_df.columns else None
+            trace_data = [{
+                "filename": "Upload",
+                "stem": session_id,
+                "date": str(trace_df["timestamp"].iloc[0].date()),
+                "start_time": trace_df["timestamp"].iloc[0].isoformat(),
+                "end_time": trace_df["timestamp"].iloc[-1].isoformat(),
+                "duration_s": round((trace_df["timestamp"].iloc[-1] - trace_df["timestamp"].iloc[0]).total_seconds(), 1),
+                "points": len(trace_df),
+                "max_speed_kmh": round(float(trace_df[speed_col].max()), 1) if speed_col else 0.0,
+                "avg_speed_kmh": round(float(trace_df[speed_col].mean()), 1) if speed_col else 0.0,
+                "lats": trace_df["lat"].tolist(),
+                "lons": trace_df["lon"].tolist(),
+                "speeds": [round(s, 1) for s in (trace_df[speed_col].values.tolist() if speed_col else [0.0] * len(trace_df))],
+            }]
+            gps_map_path = generate_map_html(trace_data, out_path=session_dir / "gps_map.html")
+
     # Compute summary stats
     import numpy as np
 
@@ -138,6 +162,7 @@ async def analyze(
             "csv": f"/results/{session_id}/gforce_data.csv",
             "json": f"/results/{session_id}/events.json",
             "plot": f"/results/{session_id}/gforce_interactive.html",
+            "map": f"/results/{session_id}/gps_map.html" if gps_map_path else None,
         },
     }
 

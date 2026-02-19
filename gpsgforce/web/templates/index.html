@@ -298,12 +298,27 @@
             </div>
         </div>
 
+        {% if results.files.map %}
+        <div class="card">
+            <h2>🗺️ Tracé GPS</h2>
+            <div class="iframe-wrap">
+                <iframe src="{{ results.files.map }}" style="height: 500px;"></iframe>
+            </div>
+            <div class="downloads" style="margin-top: 0.5rem;">
+                <a href="{{ results.files.map }}" target="_blank">🗺️ Ouvrir la carte en plein écran</a>
+            </div>
+        </div>
+        {% endif %}
+
         <div class="card">
             <h2>💾 Téléchargements</h2>
             <div class="downloads">
                 <a href="{{ results.files.csv }}" download>📄 Données CSV</a>
                 <a href="{{ results.files.json }}" download>📋 Événements JSON</a>
                 <a href="{{ results.files.plot }}" target="_blank">📈 Graphique HTML</a>
+                {% if results.files.map %}
+                <a href="{{ results.files.map }}" target="_blank">🗺️ Carte GPS</a>
+                {% endif %}
             </div>
         </div>
         {% endif %}

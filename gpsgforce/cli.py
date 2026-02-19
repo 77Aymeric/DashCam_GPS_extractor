@@ -281,6 +281,49 @@ def dashboard(
     uvicorn.run(dash_app, host=host, port=port, reload=False)
 
 
+@app.command()
+def map(
+    source: Path = typer.Argument(..., help="Dossier de MP4+ ou dossier gforce_results (avec manifest.json)."),
+    out: Path = typer.Option(None, "--out", "-o", help="Fichier de sortie HTML (défaut : gps_map.html dans le dossier source)."),
+    max_speed_jump_mps: float = typer.Option(25.0, "--max-jump", help="Saut de vitesse max (m/s)."),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+) -> None:
+    """Générer une carte interactive de tous les tracés GPS.
+
+    Accepte soit un dossier de MP4 (extraction directe), soit un dossier
+    gforce_results existant (utilise les traces sauvegardées).
+    """
+    _setup_logging(verbose)
+    from gpsgforce.gps_map import extract_all_traces, generate_map_html, traces_from_manifest
+
+    manifest_path = source / "manifest.json"
+
+    if manifest_path.is_file():
+        console.print(f"[cyan]Chargement des traces depuis {manifest_path}…[/cyan]")
+        traces = traces_from_manifest(manifest_path)
+        if not traces:
+            console.print("[yellow]Aucune trace GPS trouvée dans le manifest.[/yellow]")
+            console.print("[cyan]Extraction directe depuis les MP4…[/cyan]")
+            # Try finding MP4 parent folder
+            traces = extract_all_traces(source.parent if source.name == "gforce_results" else source, max_speed_jump_mps=max_speed_jump_mps)
+    else:
+        console.print(f"[cyan]Extraction GPS de tous les MP4 dans {source}…[/cyan]")
+        traces = extract_all_traces(source, max_speed_jump_mps=max_speed_jump_mps)
+
+    if not traces:
+        console.print("[red]Aucune trace GPS trouvée.[/red]")
+        raise typer.Exit(1)
+
+    console.print(f"[cyan]{len(traces)} traces GPS extraites[/cyan]")
+
+    if out is None:
+        out = source / "gps_map.html"
+
+    map_path = generate_map_html(traces, out_path=out)
+    console.print(f"[bold green]✓ Carte GPS générée → {map_path}[/bold green]")
+    console.print(f"[dim]Ouvrez le fichier dans un navigateur pour l'explorer[/dim]")
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
